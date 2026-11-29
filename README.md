@@ -5,8 +5,8 @@ Android için VS Code benzeri kod editörü. Editör motoru VS Code'un kendi mot
 ## Özellikler
 - **Editör:** 40+ dilde renklendirme, otomatik tamamlama, parantez eşleştirme, bul/değiştir, biçimlendirme, komut paleti
 - **📁 Dosyalar:** gezgin, sekmeler, otomatik kaydetme, içe/dışa aktarma
-- **🧪 Proje şablonları:** Web (HTML/CSS/JS), Python, Android (Kotlin), Eklenti
-- **▶ Çalıştır:** HTML (CSS/JS ile birlikte), JavaScript, **Python** (Pyodide, ilk seferde internet gerekir), Markdown; konsol çıktısı
+- **🧪 Proje şablonları:** Web (HTML/CSS/JS), Python, **Rust (Cargo)**, Android (Kotlin), Eklenti
+- **▶ Çalıştır:** HTML (CSS/JS ile birlikte), JavaScript, **Python** (Pyodide, ilk seferde internet gerekir), **Rust** (Rust Playground'da derlenir, internet gerekir; `mod` dosyaları otomatik birleştirilir), Markdown; konsol çıktısı
 - **🔍 Projede ara:** tüm dosyalarda arama ve toplu değiştirme; büyük/küçük harf, tam kelime, düzenli ifade
 - **🔀 GitHub:** repo indirme (clone), değişiklikleri görme, commit + push, pull, klasörü yeni ya da var olan repoya bağlama
 - **🔨 APK derleme:** Android projesi GitHub Actions'ta derlenir; adımlar uygulamada canlı görünür, APK tek dokunuşla indirilip kurulur
