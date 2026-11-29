@@ -33,6 +33,17 @@ KodEditor.addSnippets("python", [
   { label: "try", detail: "try/except", body: "try:\n    ${1:pass}\nexcept ${2:Exception} as e:\n    print(e)" },
   { label: "inp", detail: "Sayı girişi", body: '${1:sayi} = int(input("${2:Bir sayı gir: }"))' },
 ]);
+KodEditor.addSnippets("rust", [
+  { label: "main", detail: "fn main", body: "fn main() {\n    $0\n}" },
+  { label: "fn", detail: "Fonksiyon", body: "fn ${1:ad}(${2}) -> ${3:()} {\n    $0\n}" },
+  { label: "pl", detail: "println!", body: 'println!("$1");' },
+  { label: "struct", detail: "Yapı + impl", body: "#[derive(Debug)]\nstruct ${1:Ad} {\n    ${2:alan}: ${3:i32},\n}\n\nimpl ${1:Ad} {\n    fn new(${2:alan}: ${3:i32}) -> Self {\n        Self { ${2:alan} }\n    }\n}" },
+  { label: "enum", detail: "Enum", body: "enum ${1:Durum} {\n    ${2:Bir},\n    ${3:Iki},\n}" },
+  { label: "match", detail: "match", body: "match ${1:deger} {\n    ${2:desen} => ${3:()},\n    _ => ${0:()},\n}" },
+  { label: "fori", detail: "for aralık", body: "for ${1:i} in ${2:0}..${3:10} {\n    $0\n}" },
+  { label: "vec", detail: "Vec", body: "let ${1:liste}: Vec<${2:i32}> = vec![${3}];" },
+  { label: "test", detail: "Test modülü", body: "#[cfg(test)]\nmod tests {\n    use super::*;\n\n    #[test]\n    fn ${1:calisiyor}() {\n        assert_eq!(${2:2 + 2}, ${3:4});\n    }\n}" },
+]);
 KodEditor.addSnippets("kotlin", [
   { label: "fun", detail: "Fonksiyon", body: "fun ${1:ad}(${2}): ${3:Unit} {\n    $0\n}" },
   { label: "dataclass", detail: "Veri sınıfı", body: "data class ${1:Ad}(val ${2:id}: ${3:Int})" },

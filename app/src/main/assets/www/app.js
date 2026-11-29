@@ -60,7 +60,7 @@ const LANG = {
   xml: "xml", svg: "xml", sql: "sql", sh: "shell", bash: "shell", yml: "yaml", yaml: "yaml", go: "go", rs: "rust", lua: "lua",
   rb: "ruby", swift: "swift", dart: "dart", bat: "bat", ps1: "powershell", ini: "ini", properties: "ini", toml: "ini", txt: "plaintext",
 };
-const ICON = { html: "🌐", htm: "🌐", css: "🎨", js: "🟨", ts: "🔷", json: "{}", md: "📝", py: "🐍", java: "☕", kt: "🟪",
+const ICON = { rs: "🦀", toml: "⚙", html: "🌐", htm: "🌐", css: "🎨", js: "🟨", ts: "🔷", json: "{}", md: "📝", py: "🐍", java: "☕", kt: "🟪",
   kts: "🐘", xml: "📰", yml: "⚙", yaml: "⚙", c: "©", cpp: "➕", png: "🖼", jpg: "🖼", jpeg: "🖼", svg: "🖼", gif: "🖼", txt: "📄" };
 const ext = (p) => (base(p).includes(".") ? p.split(".").pop().toLowerCase() : "");
 const base = (p) => p.split("/").pop();
@@ -297,7 +297,7 @@ function nodeMenu(p, dir) {
     items.push("-");
   } else {
     items.push({ t: "Aç", f: () => { openFile(p); toggleExplorer(false); } });
-    if (/\.(html?|m?js|py|md)$/i.test(p)) items.push({ t: "Çalıştır", f: () => run(p) });
+    if (/\.(html?|m?js|py|rs|md)$/i.test(p) || base(p) === "Cargo.toml") items.push({ t: "Çalıştır", f: () => run(p) });
     items.push({ t: "Telefona kaydet (dışa aktar)", f: () => { saveFile(p); FS.exportFile(p); } }, "-");
   }
   items.push({ t: "Yeniden adlandır", f: () => renamePath(p) }, { t: "Kopyala", f: () => duplicate(p, dir) },
@@ -404,6 +404,17 @@ const TEMPLATES = {
     },
     open: "main.py",
   },
+  rust: {
+    name: "Rust (Cargo)",
+    note: "Kod Rust Playground'da derlenir; internet gerekir. Popüler crate'ler (rand, serde, regex...) hazır gelir.",
+    files: (name) => ({
+      "Cargo.toml": '[package]\nname = "' + name.toLowerCase().replace(/[^a-z0-9_-]/g, "_") + '"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\n',
+      "src/main.rs": 'mod yardimci;\n\nuse yardimci::selamla;\n\nfn main() {\n    println!("{}", selamla("Rust"));\n\n    let mut skor = 0;\n    for i in 1..=5 {\n        skor += i * 10;\n        println!("{i}. tur, skor: {skor}");\n    }\n}\n',
+      "src/yardimci.rs": 'pub fn selamla(ad: &str) -> String {\n    format!("Merhaba {ad}! 🦀")\n}\n',
+      ".gitignore": "target/\n",
+    }),
+    open: "src/main.rs",
+  },
   android: {
     name: "Android uygulaması (Kotlin)",
     note: "APK, GitHub Actions'ta derlenir. Gönder'den sonra 🔀 GitHub panelinden indirip kurabilirsin.",
@@ -438,7 +449,7 @@ async function createProject(id) {
     FS.toast("Eklentiyi düzenle, sonra 🧩 panelinden aç");
     return;
   }
-  let name = await ask("Proje adı", id === "android" ? "BenimUygulamam" : id === "python" ? "python-proje" : "web-proje",
+  let name = await ask("Proje adı", id === "android" ? "BenimUygulamam" : id === "python" ? "python-proje" : id === "rust" ? "rust-proje" : "web-proje",
     { note: t.note || "" });
   if (!name) return;
   name = name.replace(/\s+/g, "-");
@@ -450,7 +461,7 @@ async function createProject(id) {
     const pkg = "com.kodeditor." + (suffix || "uygulama");
     files = t.files(name.replace(/[^\w ]/g, ""), pkg);
     openP = t.open(pkg);
-  }
+  } else if (typeof files === "function") files = files(name);
   for (const [p, c] of Object.entries(files)) FS.write(join(name, p), c);
   expanded.add(name);
   let d = dirOf(join(name, openP));
@@ -1098,6 +1109,54 @@ function buildPython(p) {
 })();
 <\/script></body></html>`;
 }
+// ---- Rust: Rust Playground'da derlenir (play.rust-lang.org) ----
+const RUST_API = "https://play.rust-lang.org/execute";
+// main.rs ya da Cargo.toml'dan çalıştırılacak giriş dosyasını bulur
+function rustEntry(p) {
+  let dir = dirOf(p);
+  for (let d = dir; ; d = dirOf(d)) {
+    if (FS.exists(join(d, "Cargo.toml"))) { const m = join(d, "src/main.rs"); if (FS.exists(m)) return m; break; }
+    if (!d) break;
+  }
+  return base(p) === "Cargo.toml" ? null : p;
+}
+// Playground tek dosya alır: `mod ad;` satırlarını ad.rs / ad/mod.rs içeriğiyle satır içine açar
+function rustBundle(p, depth = 0, seen = new Set()) {
+  seen.add(p);
+  const d = dirOf(p), isRoot = depth === 0 || /\/(main|lib|mod)\.rs$/.test("/" + p);
+  const modDir = isRoot ? d : join(d, base(p).replace(/\.rs$/, ""));
+  return readLive(p).replace(/^([ \t]*)((?:pub(?:\([^)]*\))?\s+)?mod\s+([A-Za-z_]\w*)\s*;)/gm, (line, ind, decl, name) => {
+    const f = [join(modDir, name + ".rs"), join(modDir, name + "/mod.rs")].find((x) => FS.exists(x));
+    if (!f || seen.has(f) || depth > 8) return line;
+    const body = rustBundle(f, depth + 1, seen).replace(/^/gm, ind + "    ");
+    return `${ind}${decl.replace(/;\s*$/, "")} {\n${body}\n${ind}}`;
+  });
+}
+function buildRust(p) {
+  const code = rustBundle(p);
+  const ed = (() => { const t = join(dirOf(dirOf(p)), "Cargo.toml"); const m = FS.exists(t) && /edition\s*=\s*"(\d{4})"/.exec(readLive(t)); return m ? m[1] : "2021"; })();
+  const usesStdin = /std::io::stdin|stdin\(\)/.test(code);
+  return `<!DOCTYPE html><html><head><meta charset="utf-8">${CAPTURE}</head><body><script>
+(async function(){
+  var t0=Date.now();
+  console.info("🦀 Rust Playground'da derleniyor… (internet gerekir)");
+  ${usesStdin ? 'console.warn("Not: Playground klavye girişini (stdin) desteklemiyor; okuma boş döner.");' : ""}
+  try{
+    var r=await fetch(${jsonForScript(RUST_API)},{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({channel:"stable",mode:"debug",edition:${jsonForScript(ed)},crateType:"bin",tests:false,backtrace:false,code:${jsonForScript(code)}})});
+    if(!r.ok)throw new Error("Sunucu cevabı: "+r.status);
+    var j=await r.json();
+    var err=(j.stderr||"").split("\\n").filter(function(l){return !/^\\s*(Compiling|Finished|Running) /.test(l)}).join("\\n").trim();
+    if(j.stdout)console.log(j.stdout.replace(/\\n$/,""));
+    if(err)(j.success?console.warn:console.error)(err);
+    console.info(j.success?"✓ Bitti ("+((Date.now()-t0)/1000).toFixed(1)+" sn)":"✗ Derleme ya da çalışma hatası");
+  }catch(e){
+    var m=String(e&&e.message||e);
+    console.error(/Failed to fetch|NetworkError|Load failed/.test(m)?"Rust Playground'a ulaşılamadı. İnternet bağlantını kontrol et.":m);
+  }
+})();
+<\/script></body></html>`;
+}
 let lastRun = null;
 function showPreview(target, mode) {
   const pv = $("#preview");
@@ -1119,6 +1178,11 @@ function run(p = active) {
     if (projectOf(target) && gitFolders.has(projectOf(target))) { selDir = projectOf(target); showPanel("git"); return FS.toast("Android projesi: Gönder'e bas, APK GitHub'da derlenir"); }
     return FS.toast("Android projesini derlemek için 🔀 GitHub panelinden repoya bağla");
   }
+  if (/\.rs$/i.test(target) || base(target) === "Cargo.toml") {
+    const entry = rustEntry(target);
+    if (!entry) return FS.toast("src/main.rs bulunamadı");
+    target = entry;
+  }
   lastRun = target;
   if (/\.html?$/i.test(target)) {
     showPreview(target, "html");
@@ -1131,13 +1195,16 @@ function run(p = active) {
   } else if (/\.py$/i.test(target)) {
     showPreview(target, "console");
     $("#frame").srcdoc = buildPython(target);
+  } else if (/\.rs$/i.test(target)) {
+    showPreview(target, "console");
+    $("#frame").srcdoc = buildRust(target);
   } else if (/\.md$/i.test(target)) {
     showPreview(target, "doc");
     $("#frame").srcdoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <style>body{font:15px/1.6 system-ui;padding:16px 20px;max-width:760px;margin:auto;color:#222}code{background:#f2f2f2;padding:1px 4px;border-radius:3px}
   pre{background:#f2f2f2;padding:10px;overflow:auto;border-radius:6px}h1,h2{border-bottom:1px solid #eee;padding-bottom:4px}</style></head><body>${md(readLive(target))}</body></html>`;
   } else {
-    FS.toast("HTML, JS, Python ve Markdown çalıştırılabiliyor");
+    FS.toast("HTML, JS, Python, Rust ve Markdown çalıştırılabiliyor");
   }
 }
 function md(src) {
